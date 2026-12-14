@@ -1,0 +1,11 @@
+[project]
+name = "uptime-pulse-monitor"
+version = "1.0.0"
+description = "TechWithHanish — Self-Hosted Uptime & Webhook Monitor"
+authors = [{ name = "TechWithHanish" }]
+readme = "README.md"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

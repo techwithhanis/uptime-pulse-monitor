@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ brand }} — Public Status</title>
+  <style>
+    body { margin: 0; background: #090d16; color: #f3f4f6; font-family: system-ui, sans-serif; padding: 28px; }
+    .wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 18px; }
+    .banner { padding: 18px 20px; border-radius: 12px; font-weight: 700; font-size: 1.1rem; }
+    .ok { background: rgba(34,197,94,0.15); border: 1px solid #22c55e; color: #4ade80; }
+    .warn { background: rgba(239,68,68,0.15); border: 1px solid #ef4444; color: #f87171; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 16px; }
+    .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1f2937; }
+    .row:last-child { border-bottom: 0; }
+    .muted { color: #9ca3af; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <h1 style="margin:0;">{{ brand }} Status</h1>
+      <div class="muted">Real-time service health overview</div>
+    </div>
+
+    <div class="banner {{ 'ok' if all_up else 'warn' }}">
+      {{ 'All Systems Operational' if all_up else 'Degraded / Pending Checks' }}
+    </div>
+
+    <div class="card">
+      {% for m in monitors %}
+      <div class="row">
+        <div>
+          <strong>{{ m.name }}</strong>
+          <div class="muted">Uptime: {{ m.uptime_pct }}% &bull; Latency: {{ m.last_latency_ms or '—' }} ms</div>
+        </div>
+        <strong style="color: {{ '#22c55e' if m.status == 'UP' else '#ef4444' }};">{{ m.status }}</strong>
+      </div>
+      {% else %}
+      <div class="muted">No services configured yet.</div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <strong>Recent Incidents</strong>
+      {% for inc in incidents %}
+      <div class="row">
+        <span>{{ inc.message }}</span>
+        <span class="muted">{{ inc.created_at }}</span>
+      </div>
+      {% else %}
+      <div class="muted" style="margin-top:8px;">No recent incidents.</div>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>

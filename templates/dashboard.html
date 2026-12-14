@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ brand }} — Uptime Pulse Monitor</title>
+  <style>
+    :root {
+      --bg: #090d16; --card: #111827; --border: #1f2937;
+      --text: #f3f4f6; --muted: #9ca3af; --accent: #38bdf8;
+      --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .brand { font-size: 1.25rem; font-weight: 700; }
+    .brand span { color: var(--accent); }
+    .nav a { color: var(--accent); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    h2 { margin: 0 0 12px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); }
+    .form-grid { display: grid; grid-template-columns: 1.2fr 2fr 0.7fr 0.7fr auto; gap: 10px; align-items: end; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 10px; border-radius: 8px;
+      background: #0b1220; border: 1px solid var(--border); color: var(--text);
+    }
+    button { padding: 9px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600; background: var(--accent); color: #082f49; }
+    button.sec { background: #1f2937; color: var(--text); }
+    button.del { background: var(--red); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .pill { padding: 3px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; display: inline-block; }
+    .UP { background: rgba(34,197,94,0.15); color: var(--green); }
+    .DOWN { background: rgba(239,68,68,0.15); color: var(--red); }
+    .UNKNOWN { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+    @media (max-width: 820px) { .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand"><span>{{ brand }}</span> — Uptime Pulse Monitor</div>
+        <div class="muted">HTTP/API Availability, Latency Tracking &amp; Discord/Telegram Webhook Alerts</div>
+      </div>
+      <div class="nav"><a href="/status" target="_blank">Open Public Status Page &rarr;</a></div>
+    </header>
+
+    <section class="card">
+      <h2>Add Monitor</h2>
+      <div class="form-grid">
+        <div>
+          <label>Service Name</label>
+          <input id="mName" placeholder="My API" />
+        </div>
+        <div>
+          <label>URL (https://...)</label>
+          <input id="mUrl" placeholder="https://example.com/health" />
+        </div>
+        <div>
+          <label>Expected HTTP</label>
+          <input id="mCode" type="number" value="200" />
+        </div>
+        <div>
+          <label>Interval (sec)</label>
+          <input id="mInterval" type="number" value="60" min="15" />
+        </div>
+        <button onclick="addMonitor()">+ Add</button>
+      </div>
+      <div id="formErr" class="muted" style="margin-top:8px;color:#f87171;"></div>
+    </section>
+
+    <section class="card">
+      <h2>Active Monitors</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th><th>Status</th><th>Uptime</th><th>Latency</th><th>Interval</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="monitorsBody"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Recent Incidents</h2>
+      <div id="incidentsList" class="muted">Loading...</div>
+    </section>
+  </div>
+
+  <script>
+    async function loadAll() {
+      const [mRes, iRes] = await Promise.all([fetch("/api/monitors"), fetch("/api/incidents")]);
+      const mData = await mRes.json();
+      const iData = await iRes.json();
+
+      const body = document.getElementById("monitorsBody");
+      if (!mData.monitors.length) {
+        body.innerHTML = "<tr><td colspan='6' class='muted'>No monitors added yet.</td></tr>";
+      } else {
+        body.innerHTML = mData.monitors.map(m => `
+          <tr>
+            <td><strong>${m.name}</strong><div class="muted">${m.url}</div></td>
+            <td><span class="pill ${m.status}">${m.status}</span> ${m.active ? "" : "<span class='muted'>(Paused)</span>"}</td>
+            <td>${m.uptime_pct}% (${m.total_checks})</td>
+            <td>${m.last_latency_ms !== null ? m.last_latency_ms + " ms" : "—"}</td>
+            <td>${m.interval_sec}s</td>
+            <td style="display:flex;gap:6px;">
+              <button class="sec" onclick="checkNow(${m.id})">Check</button>
+              <button class="sec" onclick="toggleMonitor(${m.id})">${m.active ? "Pause" : "Resume"}</button>
+              <button class="del" onclick="deleteMonitor(${m.id})">Del</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      const inc = document.getElementById("incidentsList");
+      inc.innerHTML = iData.incidents.length
+        ? iData.incidents.map(i => `<div style="padding:6px 0;border-bottom:1px solid #1f2937;"><span class="pill ${i.event_type === 'DOWN' ? 'DOWN' : 'UP'}">${i.event_type}</span> ${i.message} <span class="muted">(${i.created_at})</span></div>`).join("")
+        : "No incidents recorded yet.";
+    }
+
+    async function addMonitor() {
+      const err = document.getElementById("formErr");
+      err.textContent = "";
+      const payload = {
+        name: document.getElementById("mName").value.trim(),
+        url: document.getElementById("mUrl").value.trim(),
+        expected_status: Number(document.getElementById("mCode").value || 200),
+        interval_sec: Number(document.getElementById("mInterval").value || 60),
+      };
+      const res = await fetch("/api/monitors", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.error || "Failed"; return; }
+      document.getElementById("mName").value = "";
+      document.getElementById("mUrl").value = "";
+      loadAll();
+    }
+
+    async function checkNow(id) { await fetch(`/api/monitors/${id}/check`, { method: "POST" }); loadAll(); }
+    async function toggleMonitor(id) { await fetch(`/api/monitors/${id}/toggle`, { method: "PATCH" }); loadAll(); }
+    async function deleteMonitor(id) { await fetch(`/api/monitors/${id}`, { method: "DELETE" }); loadAll(); }
+
+    loadAll();
+    setInterval(loadAll, 15000);
+  </script>
+</body>
+</html>
